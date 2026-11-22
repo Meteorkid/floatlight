@@ -1,0 +1,10 @@
+{
+  "name": "floatlight",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "description": "Floatlight - independent WebGL2 fluid simulation",
+  "scripts": {
+    "start": "python3 -m http.server 4174"
+  }
+}
