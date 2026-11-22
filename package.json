@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "description": "Floatlight - independent WebGL2 fluid simulation",
+  "license": "AGPL-3.0-only",
   "scripts": {
     "start": "python3 -m http.server 4174"
   }

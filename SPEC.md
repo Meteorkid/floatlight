@@ -314,4 +314,8 @@ ray    = Σ mask.a(coord − i·dir) · decay^i · weight
 
 ## 14. 许可证
 
-本项目代码版权归项目所有者。许可证类型待定；在决定之前，默认保留所有权利。原上游仓库若继续分发，仍需遵守其 MIT 许可。MediaPipe Hands 为独立的第三方组件，遵循 Apache-2.0。
+本项目以 GNU Affero General Public License v3.0（AGPL-3.0-only）发布，版权归 Meteorkid 所有。完整文本见 [LICENSE](LICENSE)，版权声明见 [NOTICE](NOTICE)。
+
+- 通过网络使用修改后的版本时，需要按 AGPL 第 13 条向用户提供对应源代码。
+- 本项目代码为独立实现，不包含原上游代码；原上游项目若继续分发，仍需遵守其 MIT 许可。
+- MediaPipe Hands 为独立的第三方组件，遵循 Apache-2.0。
