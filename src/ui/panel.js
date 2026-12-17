@@ -10,12 +10,17 @@ export function createPanel({
     onBackgroundMode,
     onBackgroundColor,
     onGestureToggle,
+    license,
+    onLicenseMessage,
 }) {
     const root = document.getElementById('ui-root');
     const openButton = document.getElementById('panel-open');
     let visible = true;
     let gestureCheckbox = null;
     let gestureStatusElement = null;
+    let licenseCodeDraft = '';
+    let licenseBusy = false;
+    let licenseMessage = '';
 
     function element(tag, className, text) {
         const node = document.createElement(tag);
@@ -139,6 +144,99 @@ export function createPanel({
 
     function toggleVisible() {
         setVisible(!visible);
+    }
+
+    function licenseStatusText() {
+        const snap = license?.snapshot();
+        if (!snap || snap.status === 'unknown') return i18n.t('licenseChecking');
+        if (snap.status === 'trial') {
+            return i18n.t('licenseTrial').replace('{days}', String(snap.remainingDays ?? 0));
+        }
+        if (snap.status === 'paid') {
+            return snap.expiresAt
+                ? i18n.t('licensePaidUntil')
+                    .replace('{date}', new Date(snap.expiresAt).toLocaleDateString())
+                : i18n.t('licensePaid');
+        }
+        if (snap.status === 'offline-grace') return i18n.t('licenseGrace');
+        return i18n.t('licenseExpired');
+    }
+
+    function licenseGroup() {
+        const snap = license?.snapshot();
+        const status = element('p', 'status', licenseStatusText());
+        status.dataset.state = snap?.entitled ? 'on' : 'error';
+
+        const codeInput = document.createElement('input');
+        codeInput.type = 'text';
+        codeInput.className = 'license-input';
+        codeInput.placeholder = i18n.t('licenseCodePlaceholder');
+        codeInput.autocomplete = 'off';
+        codeInput.spellcheck = false;
+        codeInput.value = licenseCodeDraft;
+        codeInput.disabled = licenseBusy;
+        codeInput.addEventListener('input', () => {
+            licenseCodeDraft = codeInput.value;
+        });
+
+        const runLicenseAction = async (action, successKey) => {
+            if (licenseBusy || !license) return;
+            licenseBusy = true;
+            licenseMessage = '';
+            render();
+            try {
+                await action();
+                licenseCodeDraft = '';
+                licenseMessage = i18n.t(successKey);
+                onLicenseMessage?.(licenseMessage);
+            } catch (error) {
+                licenseMessage = error?.message ? String(error.message) : String(error);
+                onLicenseMessage?.(licenseMessage);
+            } finally {
+                licenseBusy = false;
+                render();
+            }
+        };
+
+        const activateButton = button(
+            licenseBusy ? i18n.t('licenseBusy') : i18n.t('licenseActivate'),
+            () => runLicenseAction(
+                () => license.activate(licenseCodeDraft),
+                'licenseActivated',
+            ),
+            'primary',
+        );
+        activateButton.disabled = licenseBusy;
+
+        const row = element('div', 'license-row');
+        row.append(codeInput, activateButton);
+
+        const children = [status, row];
+        if (snap?.hasDeviceToken && (snap.status === 'paid' || snap.status === 'offline-grace')) {
+            const deactivateButton = button(
+                i18n.t('licenseDeactivate'),
+                () => runLicenseAction(() => license.deactivate(), 'licenseDeactivated'),
+                'wide',
+            );
+            deactivateButton.disabled = licenseBusy;
+            children.push(deactivateButton);
+        }
+        if (licenseMessage) {
+            children.push(element('p', 'status', licenseMessage));
+        }
+        children.push(element('p', 'note', i18n.t('licenseNote')));
+        const sourceLink = element('a', 'license-source', i18n.t('licenseSource'));
+        sourceLink.href = 'https://github.com/Meteorkid/floatlight';
+        sourceLink.target = '_blank';
+        sourceLink.rel = 'noopener noreferrer';
+        children.push(sourceLink);
+
+        const licenseDetails = group('license', 'license', children);
+        const summary = licenseDetails.querySelector('summary');
+        if (summary) {
+            summary.textContent = `${i18n.t('license')} · ${licenseStatusText()}`;
+        }
+        return licenseDetails;
     }
 
     function render() {
@@ -287,6 +385,7 @@ export function createPanel({
             sunraysGroup,
             captureGroup,
             gestureGroup,
+            licenseGroup(),
             actions,
             element('p', 'hint', i18n.t('shortcuts')),
         );
@@ -294,6 +393,10 @@ export function createPanel({
 
         root.querySelectorAll('details[data-group]').forEach((node) => {
             if (openGroups.has(node.dataset.group)) node.open = true;
+            // 试用结束时把激活入口展开，确保用户找得到；其余时候不抢面板空间。
+            if (node.dataset.group === 'license' && license && !license.snapshot().entitled) {
+                node.open = true;
+            }
         });
 
         const panelNode = root.querySelector('.panel');
@@ -310,6 +413,7 @@ export function createPanel({
         render,
         sync: render,
         toggleVisible,
+        setVisible,
         updateGestureStatus,
     };
 }
