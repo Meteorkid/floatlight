@@ -6,6 +6,8 @@
   "description": "Floatlight - independent WebGL2 fluid simulation",
   "license": "AGPL-3.0-only",
   "scripts": {
-    "start": "python3 -m http.server 4174"
+    "start": "python3 -m http.server 4174",
+    "test": "node --test",
+    "check": "node --test && node --check src/license.js && node --check src/main.js && node --check src/ui/panel.js && node --check src/ui/i18n.js"
   }
 }

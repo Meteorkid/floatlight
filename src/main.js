@@ -5,6 +5,7 @@ import { BackgroundStage } from './core/background.js';
 import { GestureController } from './core/gesture.js';
 import { I18n } from './ui/i18n.js';
 import { createPanel } from './ui/panel.js';
+import { createLicenseManager } from './license.js';
 
 const canvas = document.getElementById('fluid');
 const cameraCanvas = document.getElementById('camera-bg');
@@ -121,22 +122,59 @@ function boot() {
 
     let screenshotRequested = false;
 
+    // 官方托管版授权：核心流体模拟永远可用；试用/激活只决定附加功能
+    // （手势、摄像头背景、截图导出）。到期保留数据、设置与激活入口。
+    const license = createLicenseManager({
+        deviceName: `Floatlight Web · ${navigator.platform || 'browser'}`,
+        onChange: () => panel?.sync(),
+    });
+
+    function canUseExtras() {
+        if (license.isEntitled()) return true;
+        showToast(i18n.t('licenseLocked'));
+        panel?.setVisible(true);
+        panel?.sync();
+        return false;
+    }
+
+    function toggleGesture() {
+        // 关闭手势永远允许；只有开启才需要权益。
+        if (!gestureState.enabled && !canUseExtras()) {
+            panel?.updateGestureStatus();
+            return;
+        }
+        gesture.toggle();
+    }
+
     panel = createPanel({
         config,
         i18n,
         solver,
         gestureState,
+        license,
+        onLicenseMessage: (message) => showToast(message),
         onQualityChange: () => solver.resize(true),
         onScreenshot: () => {
-            screenshotRequested = true;
+            if (canUseExtras()) screenshotRequested = true;
         },
         onBackgroundMode: async (mode) => {
+            if (mode === 'camera' && !canUseExtras()) {
+                panel?.sync();
+                return;
+            }
             await background.setMode(mode);
             panel?.sync();
         },
         onBackgroundColor: (color) => background.setColor(color),
-        onGestureToggle: () => gesture.toggle(),
+        onGestureToggle: toggleGesture,
     });
+
+    license.init()
+        .then((snap) => {
+            panel?.sync();
+            if (!snap.entitled) showToast(i18n.t('licenseLocked'));
+        })
+        .catch(() => panel?.sync());
 
     function captureScreenshot() {
         const minSide = Math.max(1, Math.min(canvas.width, canvas.height));
@@ -195,7 +233,7 @@ function boot() {
         }
 
         if (event.code === 'KeyG') {
-            gesture?.toggle();
+            toggleGesture();
         }
     });
 
